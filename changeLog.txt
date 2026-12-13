@@ -143,6 +143,7 @@ v0.7.3@hz 有冲突，之前提交过 git pull origin2 master 后再次提交
 v0.7.4@hz 更新 TocNavigator_js.html 为 v0.4 [2026.5.13]
 v0.7.5@hz update version [2026.5.16]
 v0.7.6@hz add speakText: read English aloud [2026.5.24]
+v0.7.7@hz add EncryptFile [2026.12.13]
 
 # -> update version in index.html title
 ##==> commit

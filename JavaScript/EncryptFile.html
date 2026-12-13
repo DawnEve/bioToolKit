@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>异或加密 · 解密显示</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+  body {
+    background: #f5f7fa; display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; margin: 0; padding: 16px;
+  }
+  .card {
+    background: #fff; max-width: 800px; width: 100%; border-radius: 28px;
+    box-shadow: 0 20px 35px -8px rgba(0,0,0,.2); padding: 28px 30px;
+  }
+  .card.dragover { outline: 3px dashed #3b82f6; outline-offset: 4px; }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 8px; color: #1e293b;
+       display: flex; align-items: center; gap: 10px; }
+  .pill {
+    background: #e9eef3; padding: 2px 12px; border-radius: 40px; font-size: .8rem;
+    color: #0f172a; font-weight: 500; border: 1px solid #cbd5e1;
+  }
+  .subtitle {
+    color: #475569; font-size: .95rem; border-left: 4px solid #3b82f6;
+    background: #f8fafc; border-radius: 0 8px 8px 0; line-height: 1.4;
+    padding: 10px 16px; margin: 12px 0;
+  }
+  .subtitle code {
+    background: #e2e8f0; padding: 2px 8px; border-radius: 20px;
+    font-size: .9rem; color: #1e293b; font-weight: 600;
+  }
+  .panel { display: flex; flex-direction: column; gap: 18px; }
+  .file-section {
+    background: #f8fafc; border-radius: 20px; padding: 16px 20px;
+    border: 1px dashed #cbd5e1;
+  }
+  .label { font-weight: 600; color: #1e293b; margin-bottom: 10px;
+           display: flex; align-items: center; gap: 8px; font-size: .98rem; }
+  .file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  input[type="file"] {
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 40px;
+    padding: 8px 18px; font-size: .9rem; flex: 1 1 240px; cursor: pointer;
+  }
+  input[type="file"]:hover { border-color: #3b82f6; background: #f0f7ff; }
+  select {
+    padding: 9px 18px; border: 1px solid #cbd5e1; border-radius: 40px;
+    font-size: .9rem; background: #fff; cursor: pointer;
+  }
+  .btn {
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 40px;
+    padding: 9px 22px; font-weight: 500; font-size: .9rem; color: #1e293b;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap; transition: all .15s;
+  }
+  .btn-primary { background: #1e293b; border-color: #1e293b; color: #fff; }
+  .btn-primary:hover { background: #0f172a; }
+  .btn-primary:active { transform: scale(.97); }
+  .btn-outline:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .btn:disabled { opacity: .5; pointer-events: none; filter: grayscale(.4); }
+  .status {
+    font-size: .88rem; padding: 6px 14px; border-radius: 30px;
+    background: #f1f5f9; color: #334155; display: inline-block;
+    margin-top: 12px; border-left: 4px solid #94a3b8;
+  }
+  .status.success { background: #ecfdf5; border-left-color: #10b981; color: #065f46; }
+  .status.error   { background: #fef2f2; border-left-color: #ef4444; color: #991b1b; }
+  .status.info    { background: #eff6ff; border-left-color: #3b82f6; color: #1e40af; }
+  .content-box {
+    background: #fff; border-radius: 20px; border: 1px solid #e2e8f0;
+    overflow: hidden;
+  }
+  .box-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    font-weight: 500; color: #334155; font-size: .9rem;
+  }
+  pre {
+    margin: 0; padding: 18px 22px; background: #fff; color: #0f172a;
+    font-family: 'SF Mono','Fira Code','Cascadia Code',monospace;
+    font-size: .9rem; line-height: 1.6; white-space: pre-wrap;
+    word-break: break-word; min-height: 150px; max-height: 340px; overflow-y: auto;
+  }
+  .placeholder-text { color: #94a3b8; font-style: italic; user-select: none; }
+  .button-group { display: flex; flex-wrap: wrap; gap: 12px; }
+  .small-note { font-size: .8rem; color: #64748b; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <h1>🔐 异或加密 <span class="pill">^</span></h1>
+  <div class="subtitle"><code>^</code> 按位异或 · 对称加密 · 解密即加密(a ^ k ^ k == a); 支持任意文件加密;</div>
+
+  <div class="panel">
+    <div class="subtitle" style="margin:0">Step1 · 上传文件（可拖拽到本卡片）</div>
+    <div class="file-section">
+      <div class="label">📄 选择文件（加密或解密均可）</div>
+      <div class="file-row">
+        <input type="file" id="fileInput" />
+        <button class="btn btn-outline" id="clearBtn">✖ 清除</button>
+      </div>
+      <div id="fileStatus" class="status info">尚未选择文件</div>
+    </div>
+
+    <div class="subtitle" style="margin:0">Step2 · 设置密钥（ASCII 码，默认 94 即 <code>^</code>）</div>
+    <div class="file-section" style="padding:12px 20px">
+      <div class="label">🔑 密钥</div>
+      <div class="file-row">
+        <select id="keySelect"></select>
+        <span id="keyCharShow" style="font-weight:600;color:#1e293b;font-size:1.1rem"></span>
+      </div>
+    </div>
+
+    <div class="subtitle" style="margin:0">Step3 · 执行操作</div>
+    <div class="button-group">
+      <button class="btn btn-primary" id="encryptBtn" disabled>🔒 加密并保存</button>
+      <button class="btn btn-primary" id="decryptBtn" disabled>🔓 解密并显示</button>
+    </div>
+
+    <div class="content-box">
+      <div class="box-header">
+        <span>📋 内容预览</span>
+        <span class="pill" id="contentTag">未加载</span>
+      </div>
+      <pre id="displayArea" class="placeholder-text">等待文件加载或解密...</pre>
+    </div>
+    <div class="small-note">* 加密与解密使用同一密钥（异或对称）。加密后自动下载，解密内容直接预览。</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ---------- DOM ----------
+  const card        = document.getElementById('card');
+  const fileInput   = document.getElementById('fileInput');
+  const fileStatus  = document.getElementById('fileStatus');
+  const encryptBtn  = document.getElementById('encryptBtn');
+  const decryptBtn  = document.getElementById('decryptBtn');
+  const clearBtn    = document.getElementById('clearBtn');
+  const displayArea = document.getElementById('displayArea');
+  const contentTag  = document.getElementById('contentTag');
+  const keySelect   = document.getElementById('keySelect');
+  const keyCharShow = document.getElementById('keyCharShow');
+
+  // ---------- 状态 ----------
+  let currentFile = null;   // File 对象
+  let fileBytes   = null;   // Uint8Array 原始字节
+  let fileName    = '';
+  let currentKey  = 94;
+
+  // ---------- 工具 ----------
+  const PREVIEW_BYTES = 500;
+
+  function setStatus(msg, type = 'info') {
+    fileStatus.textContent = msg;
+    fileStatus.className = 'status ' + type;
+  }
+  function resetDisplay(placeholder = '等待文件加载或解密...') {
+    displayArea.textContent = placeholder;
+    displayArea.classList.add('placeholder-text');
+    contentTag.textContent = '未加载';
+  }
+  function showContent(text, tag = '已加载') {
+    displayArea.textContent = text;
+    displayArea.classList.remove('placeholder-text');
+    contentTag.textContent = tag;
+  }
+  function updateButtons() {
+    const ok = fileBytes !== null;
+    encryptBtn.disabled = !ok;
+    decryptBtn.disabled = !ok;
+  }
+
+  // 只解码前 N 字节用于预览，后面标注总长度
+  function previewOf(bytes) {
+    if (!bytes || bytes.length === 0) return '(空文件)';
+    const head = new TextDecoder('utf-8', { fatal: false })
+      .decode(bytes.slice(0, PREVIEW_BYTES));
+    return bytes.length > PREVIEW_BYTES
+      ? head + `\n\n…… (共 ${bytes.length} 字节)`
+      : head;
+  }
+
+  // 核心：字节级异或（加密 == 解密）
+  function xorBytes(bytes, key) {
+    return Uint8Array.from(bytes, b => b ^ key);
+  }
+
+  // ---------- 重置 ----------
+  function resetAll() {
+    currentFile = null;
+    fileBytes   = null;
+    fileName    = '';
+    fileInput.value = '';
+    setStatus('尚未选择文件', 'info');
+    resetDisplay();
+    updateButtons();
+  }
+
+  // ---------- 读取文件 ----------
+  function handleFile(file) {
+    if (!file) { resetAll(); return; }
+
+    currentFile = file;
+    fileName    = file.name;
+    fileBytes   = null;
+    updateButtons();
+    resetDisplay('读取文件中...');
+    setStatus(`已选择: ${fileName} | ${(file.size / 1024).toFixed(2)} KB`, 'success');
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      fileBytes = new Uint8Array(e.target.result);
+      showContent(previewOf(fileBytes), '原始文件');
+      updateButtons();
+      setStatus(`已加载: ${fileName} | ${fileBytes.length} 字节`, 'success');
+    };
+    reader.onerror = () => {
+      fileBytes = null;
+      updateButtons();
+      resetDisplay('读取失败');
+      setStatus('❌ 读取文件失败', 'error');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ---------- 加密并下载 ----------
+  function encryptAndSave() {
+    if (!fileBytes) { setStatus('没有可加密的文件内容', 'error'); return; }
+    try {
+      const encrypted = xorBytes(fileBytes, currentKey);
+      const blob = new Blob([encrypted], { type: 'application/octet-stream' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      const base = fileName.replace(/\.[^/.]+$/, '');
+      const out  = `${base}_encrypted_k${currentKey}.bin`;
+
+      a.href = url;
+      a.download = out;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showContent(previewOf(encrypted), '加密结果');
+      setStatus(`✅ 加密完成，已下载 "${out}"`, 'success');
+    } catch (err) {
+      setStatus('❌ 加密失败: ' + err.message, 'error');
+    }
+  }
+
+  // ---------- 解密并显示 ----------
+  function decryptAndShow() {
+    if (!fileBytes) { setStatus('没有可解密的文件内容', 'error'); return; }
+    try {
+      const decrypted = xorBytes(fileBytes, currentKey);
+      showContent(previewOf(decrypted), '解密内容');
+      setStatus('🔓 解密成功，已在预览区显示', 'success');
+    } catch (err) {
+      setStatus('❌ 解密失败: ' + err.message, 'error');
+    }
+  }
+
+  // ---------- 密钥下拉框（只初始化一次） ----------
+  (function initKeySelect() {
+    const asciiList = [
+      94, 33, 35, 36, 37, 38, 42, 43, 45, 64,
+      ...Array.from({ length: 26 }, (_, i) => 65 + i), // A-Z
+      ...Array.from({ length: 26 }, (_, i) => 97 + i), // a-z
+      13, 9, 10
+    ];
+    const unique = [...new Set(asciiList)].sort((a, b) => a - b);
+
+    function updateKeyShow() {
+      const code = Number(keySelect.value);
+      currentKey = code;
+      const ch = String.fromCharCode(code);
+      let disp = ch;
+      if (code === 9) disp = '\\t';
+      else if (code === 10) disp = '\\n';
+      else if (code === 13) disp = '\\r';
+      else if (code < 32) disp = '·';
+      keyCharShow.textContent = `→ "${disp}" (${code})`;
+    }
+
+    unique.forEach(code => {
+      const opt = document.createElement('option');
+      opt.value = code;
+      const ch = String.fromCharCode(code);
+      let label;
+      if (code === 9) label = '\\t (Tab)';
+      else if (code === 10) label = '\\n (换行)';
+      else if (code === 13) label = '\\r (回车)';
+      else if (code < 32) label = `控制符(${code})`;
+      else label = `${ch} (${code})`;
+      opt.textContent = label;
+      if (code === 94) opt.selected = true;
+      keySelect.appendChild(opt);
+    });
+
+    keySelect.addEventListener('change', updateKeyShow);
+    updateKeyShow();
+  })();
+
+  // ---------- 事件 ----------
+  fileInput.addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (f) handleFile(f); else resetAll();
+  });
+  clearBtn.addEventListener('click', resetAll);
+  encryptBtn.addEventListener('click', encryptAndSave);
+  decryptBtn.addEventListener('click', decryptAndShow);
+
+  // 拖拽：整张卡片都是投放区
+  card.addEventListener('dragover', e => {
+    e.preventDefault();
+    card.classList.add('dragover');
+  });
+  card.addEventListener('dragleave', e => {
+    if (!card.contains(e.relatedTarget)) card.classList.remove('dragover');
+  });
+  card.addEventListener('drop', e => {
+    e.preventDefault();
+    card.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+
+  // 初始化
+  resetAll();
+})();
+</script>
+</body>
+</html>
